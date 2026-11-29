@@ -1,0 +1,138 @@
+---
+domain: timeline
+page_type: period
+status: stable
+knowledge: mixed
+date_created: 2026-07-02
+date_modified: 2026-07-18
+date_range_start: 2010-04-01
+date_range_end: 2013-05-31
+sources:
+  - raw/self/context-core/CONTEXT_CORE_EXPANDED.md
+  - raw/self/facebook/facebook-ihatedanfrank/
+  - raw/self/dox-scan/Gemini-_58.txt
+  - raw/self/dox-md/LIFE_EVENTS_CALENDAR.md
+  - raw/self/captures/2026-07-19_operator-note-full-sail-mohler.md
+tags: [relationships, nyc-era, addiction-recovery]
+connections:
+  - page: wiki/timeline/periods/full-sail-2008-2010
+    type: follows
+    claim: "NYC-1 opens directly off the Full Sail tail — Dan moved from Winter Park to Brooklyn in spring 2010, carrying the audio-engineering ambition and the just-begun Alexis relationship north with him."
+  - page: wiki/timeline/periods/uniontown-return-2013-2015
+    type: precedes
+    claim: "NYC-1 ends with the May 2013 departure back to Uniontown — the single most-corrected fact in the timeline, since the alias development and Alexis endgame that follow happened in Pennsylvania, not New York."
+  - page: wiki/people/alexis-armel
+    type: contains
+    claim: "Alexis was present the entire NYC-1 stretch (her Bridge Cafe job ran until Hurricane Sandy erased the Seaport outpost, Oct 2012) — the era is the first long cohabitation and the baseline the 2015 single-bond switch is measured against."
+  - page: wiki/health/chemical-architecture
+    type: contains
+    claim: "The daily Suboxone maintenance chassis begins at the front edge of this period (~Jan 2010 [MEM] / Jan 2011 [legacy docs] — the one-year discrepancy is still unresolved), making NYC-1 the start of the fifteen-year regimen."
+  - page: wiki/people/jamie-mohler
+    type: contains
+    claim: "Jamie, per the operator, shared the NYC-1 years with Dan and was present the day he first met Menore — the original introduction to the dealer who becomes the supply network's most reliable node, years before the documented 2018 reconnection."
+  - page: wiki/places/424-bedford-ave
+    type: contains
+    claim: "This is the residence anchor of the NYC-1 period's first two years (of three); the third year moved to a Manhattan UES sublet, 90th between 3rd and Lexington."
+  - page: wiki/people/jamie-mohler
+    type: evidences
+    claim: "A 2011 Gchat log confirms Jamie as a regular presence in the NYC-1 household during the Occupy Wall Street autumn — the period page's operator-attested 'who was there' gap now has a primary-source anchor."
+  - page: wiki/people/charles-davenport
+    type: instantiates
+    claim: "One of the earliest-dated exchanges in the Facebook message corpus, sampling the graph-expansion phase immediately after Dan's Brooklyn relocation."
+---
+
+# NYC Round One (2010–2013)
+
+Dan's first New York City period ran **April 2010 to May 2013** — three
+years, two apartments, the audio-engineering career attempt, and the
+first long cohabitation of his adult life, with [[wiki/people/alexis-armel|Alexis]].
+It opens off the [[wiki/timeline/periods/full-sail-2008-2010|Full Sail]]
+tail (he stayed in Florida through March 2010, then moved north) and
+closes not with a New York event but with a **departure**: the May 2013
+return to Uniontown that context-core flags as the timeline's most
+load-bearing correction.
+
+> **REVISED [2026-07-18]:** an earlier version of this page framed
+> "NYC Round One" as 2010–2014 and described Alexis as "met through
+> webcam work." Both are corrected against the canonical context-core §4
+> residence timeline. NYC-1 ended **May 2013**, not 2014 — the 2013–2015
+> stretch (producer aliases, the Alexis endgame, the move to 155
+> Virginia) happened in **Uniontown**, and now has its own page,
+> [[wiki/timeline/periods/uniontown-return-2013-2015]]. Alexis was
+> in-network from the Full Sail era (@alexisarmel, 2009–2010), not met
+> later through camming; the prior "NYC-1 2010–2016" framing was an
+> inference error from undated Twitter content.
+
+## The two apartments and the work
+
+The residence timeline is exact: **424 Bedford Ave (Williamsburg,
+Brooklyn), April 2010 – April 2012**, then **Manhattan Upper East Side,
+90th between 3rd and Lexington, May 2012 – May 2013**. Professionally
+this is the studio-work era — the audio-engineering attempt the Full
+Sail degree pointed at, running through **ishlab** (2010–11) and
+**Creative License** (2010–2012). It is the one window in Dan's life
+where the recording-arts training was actually the job, and it did not
+convert into a durable career: the thread simply ends with the 2013
+departure, and no audio work of comparable seriousness recurs until the
+much later GRIPNOTIC production reactivation.
+
+Alexis was there for all of it — "with me the whole time we were in
+nyc," per the Gemini-_58 reconstruction — working at the historic
+**Bridge Cafe** (279 Water St, the oldest tavern in the city) until
+**Hurricane Sandy** wiped out the Seaport in October 2012, a documented
+structural shock to the household economy. A brief 2013 blip with
+[[wiki/people/franki-faris|Franki]] ("I really didn't have the romantic
+feelings for franki that i said i did at the time") resolved back to
+Alexis, foreshadowing the switch-slot mechanics the
+[[wiki/mind/synthesis/bond-switch-2015|2015 single-bond analysis]] makes
+explicit.
+
+## The two things that started here and did not stop
+
+Two throughlines of the whole corpus originate in this window. The
+**Suboxone regimen** begins at its front edge (~January 2010, with a
+one-year discrepancy against legacy docs that context-core flags as
+resolvable from the first strips reference) — the fifteen-year daily
+chassis documented in [[wiki/health/chemical-architecture]] starts here.
+And the **Twitter voice** — the weaponized irony and aesthetic
+signaling that becomes the linguistic fingerprint — takes its mature
+shape in these years, the same online persona that seeds the
+"ihatedanfrank" identity later archived in [[wiki/self/facebook]].
+Cultural markers of the era are dense in the Facebook likes record: the
+chiptune-to-EDM progression (Anamanaguchi → Flying Lotus →
+ODESZA/JAUZ), and the **LCD Soundsystem MSG farewell (April 2011)** as a
+dated attendance anchor.
+
+## Key contacts within the period
+
+- [[wiki/people/alexis-armel]] — the defining relationship of the era;
+  the whole-NYC-1 cohabitation.
+- [[wiki/people/jamie-mohler]] — Full Sail friend confirmed by a 2011
+  Gchat log as a regular presence in the Brooklyn household during
+  Occupy Wall Street; per the operator, also present the day Dan first
+  met [[wiki/people/menore|Menore]] (that specific claim remains
+  operator-attested — no message thread documents the meeting itself).
+- [[wiki/people/ally-lubin]] — 2013 message burst.
+- [[wiki/people/charles-davenport]] — early NYC-move contact (2010).
+- [[wiki/people/marc-charles]], [[wiki/people/sean-teets]],
+  [[wiki/people/katie-fletcher]] — peripheral threads dating their only
+  real activity to this window.
+
+## Transition
+
+The period closes with the **May 2013 departure to Uniontown** — the
+return that the Twitter record's "2013 systemic rupture" actually marks
+(the rupture was the leaving, not a New York event). Everything the old
+framing filed under "later NYC" — SLOPPP and MOGZART, the Alexis
+collapse, the move to 155 Virginia, the pivot to Annie — belongs to
+[[wiki/timeline/periods/uniontown-return-2013-2015]].
+
+**Gaps:** the exact 2010 move date is unresolved (context-core's
+residence table starts Brooklyn in April 2010, while an earlier note
+claimed a January 3 move — the Florida tail through March 2010 favors
+the April date). The Suboxone start year (~2010 vs 2011) is pinned only
+from memory, not yet from a first-strips corpus row. No message corpus
+survives from this period — the earliest real-text rows in any on-disk
+export begin November 12, 2015 — so this page rests on context-core,
+the Facebook record, and the Gemini-_58 reconstruction, not on primary
+message data.
