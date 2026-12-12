@@ -27,6 +27,7 @@ the public checkout.
 ```sh
 bin/wb-life ingest 2026-12-12 /path/to/sammy-report.md
 bin/wb-life ingest 2026-12-12 /path/to/sammy-report.json
+bin/wb-life sync /private/sammy-reports
 bin/wb-life show
 bin/wb-life show --format json --source-root raw --source-root corpus
 bin/wb-life raw REPORT_ID
@@ -57,6 +58,14 @@ entries without outside corroboration. Retrying a day with identical bytes
 returns the same ID. A changed report gets its own ID and remains visible
 alongside the earlier version. The raw command emits the original bytes.
 
+For folder delivery, Sammy can write `YYYY-MM-DD.json` or
+`YYYY-MM-DD-label.md` in a private drop folder. The sender can write to a
+temporary file first, then rename it after the report is complete. Run
+`sync` from the receiver on a schedule or when delivery finishes. It
+scans existing files on every run, leaves originals in place, and reports
+per-file import results. An invalid report produces a nonzero exit status
+while other reports in the folder continue to import.
+
 The views group entries across all captured days and carry report IDs and entry
 numbers. With source roots present they search readable UTF-8 files for literal
 quote occurrences and list skipped paths. The matches may include copies from
@@ -65,9 +74,8 @@ speaker. Plain text intake preserves the whole report for later extraction.
 
 ## Processing still to build
 
-1. Connect Sammy's delivery location to intake and define how she supplies the
-   report date, source excerpts and attribution. Use synthetic reports to test
-   retries and revisions before processing the real feed.
+1. Connect Sammy's live delivery location to the folder importer. Confirm the
+   location, delivery schedule, and format before processing the real feed.
 2. Import the historical source inventory with an adapter per format. Record
    the reachable files, covered time ranges, hashes, and missing material.
    Keep original timestamps and timezone assumptions while normalizing dates.
