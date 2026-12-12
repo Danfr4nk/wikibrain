@@ -5,14 +5,18 @@ import argparse
 from bisect import bisect_left
 import datetime
 import hashlib
+import io
 import json
 import os
 from pathlib import Path
 import re
 import sqlite3
+import subprocess
 import sys
 import tempfile
 import time
+import xml.etree.ElementTree as ET
+import zipfile
 
 
 SCHEMA = """
@@ -183,8 +187,9 @@ def crosscheck(view, roots, cache=None, include_inventory=False):
             if path in visited or path.is_symlink() or not path.is_file():
                 continue
             visited.add(path)
-            if path.suffix.lower() not in {".txt", ".md", ".csv", ".tsv", ".json",
-                                           ".jsonl", ".eml", ".html", ".xml", ".log"}:
+            extension = path.suffix.lower()
+            if extension not in {".txt", ".md", ".csv", ".tsv", ".json", ".jsonl",
+                                 ".eml", ".html", ".xml", ".log", ".pdf", ".docx"}:
                 skipped[str(path)] = "format needs a source adapter"
                 continue
             try:
@@ -196,29 +201,35 @@ def crosscheck(view, roots, cache=None, include_inventory=False):
                 if signature != old_signature:
                     payload = path.read_bytes()
                     digest = hashlib.sha256(payload).hexdigest()
-                if digest not in hits_by_digest:
-                    old_hits = previous_hits.get(digest)
+                adapter = extension if extension in {".pdf", ".docx"} else "text"
+                key = (digest, adapter)
+                if key not in hits_by_digest:
+                    old_hits = previous_hits.get(key)
                     if old_hits is None or quotes.difference(old_hits):
                         if payload is None:
                             payload = path.read_bytes()
                             digest = hashlib.sha256(payload).hexdigest()
-                        hits_by_digest[digest] = search_source(payload, patterns,
-                                                              previous_hits.get(digest))
+                            key = (digest, adapter)
+                        hits_by_digest[key] = search_source(payload, adapter, patterns,
+                                                           previous_hits.get(key))
                     else:
-                        hits_by_digest[digest] = old_hits
+                        hits_by_digest[key] = old_hits
                 if payload is None:
                     reused += 1
             except (UnicodeError, OSError) as exc:
                 skipped[str(path)] = type(exc).__name__
                 continue
+            except ValueError as exc:
+                skipped[str(path)] = str(exc)
+                continue
             scanned += 1
             files[path] = (signature, digest)
-            sources.setdefault(digest, []).append(str(path))
-    for digest, paths in sources.items():
+            sources.setdefault(key, []).append(str(path))
+    for (digest, adapter), paths in sources.items():
         for quote in quotes:
-            hit = hits_by_digest[digest][quote]
+            hit = hits_by_digest[digest, adapter][quote]
             if hit is not None:
-                matches[quote].append(dict(hit, sha256=digest, paths=paths))
+                matches[quote].append(dict(hit, sha256=digest, paths=paths, adapter=adapter))
     for entries in view["topics"].values():
         for entry in entries:
             hits = matches[entry["quote"]]
@@ -228,15 +239,42 @@ def crosscheck(view, roots, cache=None, include_inventory=False):
                         "files_reused": reused, "skipped": skipped}
     if include_inventory:
         view["coverage"]["sources"] = [
-            {"sha256": digest, "bytes": files[Path(paths[0])][0][2], "paths": paths}
-            for digest, paths in sorted(sources.items())
+            {"sha256": digest, "bytes": files[Path(paths[0])][0][2], "paths": paths,
+             "adapter": adapter}
+            for (digest, adapter), paths in sorted(sources.items())
         ]
     if cache is not None:
         cache[:] = [files, hits_by_digest]
 
 
-def search_source(payload, patterns, previous):
-    body = payload.decode("utf-8").replace("\r\n", "\n").replace("\r", "\n")
+def source_text(payload, adapter):
+    if adapter == ".pdf":
+        try:
+            result = subprocess.run(["pdftotext", "-enc", "UTF-8", "-", "-"],
+                                    input=payload, capture_output=True, timeout=30, check=True)
+        except FileNotFoundError:
+            raise ValueError("pdftotext is unavailable") from None
+        except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
+            raise ValueError("PDF text extraction failed") from None
+        body = result.stdout.decode("utf-8")
+    elif adapter == ".docx":
+        namespace = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
+        try:
+            with zipfile.ZipFile(io.BytesIO(payload)) as archive:
+                document = ET.fromstring(archive.read("word/document.xml"))
+        except (zipfile.BadZipFile, KeyError, RuntimeError, ET.ParseError):
+            raise ValueError("DOCX text extraction failed") from None
+        body = "\n".join("".join(node.text or "" for node in paragraph.iter(namespace + "t"))
+                         for paragraph in document.iter(namespace + "p"))
+    else:
+        return payload.decode("utf-8")
+    if not body.strip():
+        raise ValueError("document contains no extractable text")
+    return body
+
+
+def search_source(payload, adapter, patterns, previous):
+    body = source_text(payload, adapter).replace("\r\n", "\n").replace("\r", "\n")
     hits = dict(previous or {})
     newlines = [match.start() for match in re.finditer("\n", body)]
     for quote, pattern in patterns.items():
@@ -282,7 +320,8 @@ def markdown(view):
             lines.append(f'  Report {entry["report_id"]}, entry {entry["ordinal"]}')
             for match in entry.get("source_matches", []):
                 paths = ", ".join(match["paths"])
-                lines.append(f'  - Quote at lines {match["start_line"]}–{match["end_line"]}'
+                location = "lines" if match["adapter"] == "text" else "extracted text lines"
+                lines.append(f'  - Quote at {location} {match["start_line"]}–{match["end_line"]}'
                              f' in {paths}')
         lines.append("")
     lines.extend(["## Report inventory", ""])

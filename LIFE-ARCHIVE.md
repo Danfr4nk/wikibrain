@@ -105,6 +105,12 @@ paths needed adapters, mostly images, audio, and video, plus 47 PDFs and 39
 DOCX files. These counts apply to that checkout and do not measure remote
 collections or the date spans represented by each file.
 
+The document adapters subsequently made 42 of those PDFs and all 39 DOCX
+files searchable on the same checkout. PDF extraction uses `pdftotext` if
+installed. The remaining five PDFs yielded no text and need OCR or another
+source. DOCX extraction covers main-document paragraphs. Citations for both
+formats give line numbers in the extracted text.
+
 ## Cross-topic synthesis
 
 An agent can read `bin/wb-life packet --source-root /private/raw` to get the
