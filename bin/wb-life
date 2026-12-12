@@ -11,6 +11,8 @@ from pathlib import Path
 import re
 import sqlite3
 import sys
+import tempfile
+import time
 
 
 SCHEMA = """
@@ -153,6 +155,8 @@ def crosscheck(view, roots):
 
 def markdown(view):
     lines = ["# Wikibrain archive", "", f'{len(view["reports"])} daily reports', ""]
+    if "refreshed_at" in view:
+        lines.extend([f'Refreshed {view["refreshed_at"]}', ""])
     if "coverage" in view:
         coverage = view["coverage"]
         lines += [f'{coverage["files_scanned"]} text files searched. '
@@ -176,6 +180,47 @@ def markdown(view):
     return "\n".join(lines)
 
 
+def build_view(db, source_roots):
+    with db:
+        db.execute("BEGIN")
+        view = inventory(db)
+    if source_roots:
+        crosscheck(view, source_roots)
+    return view
+
+
+def write_view(path, content):
+    with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent,
+                                     delete=False) as file:
+        temporary = Path(file.name)
+        try:
+            file.write(content)
+            file.close()
+            temporary.replace(path)
+        finally:
+            temporary.unlink(missing_ok=True)
+
+
+def refresh(db, args):
+    output = args.output.resolve()
+    if any(output == root.resolve() or root.resolve() in output.parents
+           for root in args.source_root):
+        raise ValueError("the output folder must be outside the source roots")
+    output.mkdir(mode=0o700, parents=True, exist_ok=True)
+    while True:
+        result = sync(db, args.inbox)
+        view = build_view(db, args.source_root)
+        view["refreshed_at"] = datetime.datetime.now(datetime.timezone.utc).isoformat()
+        view["ingest_errors"] = result["errors"]
+        write_view(output / "archive.json", json.dumps(view, ensure_ascii=False, indent=2) + "\n")
+        write_view(output / "archive.md", markdown(view) + "\n")
+        for name, error in result["errors"].items():
+            print(f"{name}: {error}", file=sys.stderr)
+        if args.interval is None:
+            return int(bool(result["errors"]))
+        time.sleep(args.interval)
+
+
 def main():
     default = Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local" / "share"))
     parser = argparse.ArgumentParser(description=__doc__)
@@ -189,9 +234,16 @@ def main():
     show = commands.add_parser("show")
     show.add_argument("--format", choices=("json", "markdown"), default="markdown")
     show.add_argument("--source-root", type=Path, action="append", default=[])
+    update = commands.add_parser("refresh", help="sync reports and write both archive views")
+    update.add_argument("--inbox", type=Path, required=True)
+    update.add_argument("--output", type=Path, required=True)
+    update.add_argument("--source-root", type=Path, action="append", required=True)
+    update.add_argument("--interval", type=int, metavar="SECONDS")
     raw = commands.add_parser("raw")
     raw.add_argument("id")
     args = parser.parse_args()
+    if args.command == "refresh" and args.interval is not None and args.interval < 1:
+        parser.error("--interval must be a positive number of seconds")
 
     try:
         args.db.parent.mkdir(parents=True, exist_ok=True)
@@ -205,21 +257,21 @@ def main():
                 result = sync(db, args.directory)
                 print(json.dumps(result, ensure_ascii=False, indent=2))
                 return int(bool(result["errors"]))
+            elif args.command == "refresh":
+                return refresh(db, args)
             elif args.command == "raw":
                 row = db.execute("SELECT payload FROM report WHERE id = ?", (args.id,)).fetchone()
                 if row is None:
                     raise ValueError("unknown report ID")
                 sys.stdout.buffer.write(row["payload"])
             else:
-                with db:
-                    db.execute("BEGIN")
-                    view = inventory(db)
-                if args.source_root:
-                    crosscheck(view, args.source_root)
+                view = build_view(db, args.source_root)
                 print(json.dumps(view, ensure_ascii=False, indent=2)
                       if args.format == "json" else markdown(view))
     except (ValueError, OSError, sqlite3.Error) as exc:
         parser.exit(1, f"{exc}\n")
+    except KeyboardInterrupt:
+        return 130
 
 
 if __name__ == "__main__":

@@ -74,6 +74,21 @@ encountered in the search. Different digests can still contain copies of the
 same record. These are leads for review. Plain text intake preserves the whole
 report for later extraction.
 
+To refresh both views from one archive read, run the following on the private
+receiver. Repeat `--source-root` for each available raw collection. Use a
+separate output folder so the generated views do not appear in their own
+source searches.
+
+```sh
+bin/wb-life refresh --inbox /private/sammy-reports \
+  --source-root /private/raw --output /private/wikibrain-views --interval 900
+```
+
+This scans on startup and then waits 15 minutes between scans. Each refresh
+replaces `archive.md` and `archive.json` individually and gives both the same
+UTC refresh timestamp. Omit `--interval` for a one-shot refresh from an
+external scheduler. The JSON carries any rejected report filenames and errors.
+
 ## Processing still to build
 
 1. Connect Sammy's live delivery location to the folder importer. Confirm the
@@ -82,9 +97,8 @@ report for later extraction.
    the reachable files, covered time ranges, hashes, and missing material.
    Keep original timestamps and timezone assumptions while normalizing dates.
 3. Replace repeated filesystem scans with a persistent source index. Refresh
-   affected assessments on source changes and run a scheduled reconciliation
-   over available sources. Publish matched excerpts and source locations, plus
-   coverage gaps and disagreements, as annotations beside the original entries.
+   affected assessments on source changes. Add disagreement annotations beside
+   the original entries and run the refresh on the live receiver.
 4. Build cross-topic synthesis from the archive and indexed sources. Retain
    entry references for narrative statements, version the synthesis and
    regenerate affected wiki views when source entries or interpretations change.
