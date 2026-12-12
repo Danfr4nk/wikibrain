@@ -1,0 +1,179 @@
+#!/usr/bin/env python3
+"""Capture daily reports and browse the archive as Markdown or JSON."""
+
+import argparse
+import datetime
+import hashlib
+import json
+import os
+from pathlib import Path
+import sqlite3
+import sys
+
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS report (
+    id TEXT PRIMARY KEY, day TEXT NOT NULL, sha256 TEXT NOT NULL,
+    payload BLOB NOT NULL, UNIQUE(day, sha256)
+);
+CREATE TABLE IF NOT EXISTS entry (
+    report_id TEXT NOT NULL REFERENCES report(id),
+    ordinal INTEGER NOT NULL, speaker TEXT NOT NULL, topic TEXT NOT NULL,
+    text TEXT NOT NULL, quote TEXT NOT NULL, PRIMARY KEY(report_id, ordinal)
+);
+"""
+
+
+def ingest(db, day, path):
+    payload = path.read_bytes()
+    text = payload.decode("utf-8")
+    if not text.strip():
+        raise ValueError("report is empty")
+    entries = []
+    if path.suffix.lower() == ".json":
+        report = json.loads(text)
+        if not isinstance(report, dict) or not isinstance(report.get("report"), str):
+            raise ValueError("expected a JSON object with a report string")
+        body = report["report"]
+        if not body.strip():
+            raise ValueError("report is empty")
+        entries = report.get("entries", [])
+        if not isinstance(entries, list):
+            raise ValueError("entries must be a list")
+        for entry in entries:
+            if not isinstance(entry, dict) or any(
+                not isinstance(entry.get(key), str) or not entry[key].strip()
+                for key in ("speaker", "topic", "text", "quote")
+            ):
+                raise ValueError("each entry requires speaker, topic, text and quote")
+            if entry["quote"] not in body:
+                raise ValueError("entry quote must occur verbatim in the report")
+    digest = hashlib.sha256(payload).hexdigest()
+    report_id = f"sammy:{day}:{digest}"
+    with db:
+        inserted = db.execute(
+            "INSERT INTO report VALUES (?, ?, ?, ?) ON CONFLICT(id) DO NOTHING",
+            (report_id, day, digest, payload),
+        )
+        if inserted.rowcount:
+            db.executemany(
+                "INSERT INTO entry VALUES (?, ?, ?, ?, ?, ?)",
+                ((report_id, i, e["speaker"], e["topic"], e["text"], e["quote"])
+                 for i, e in enumerate(entries, 1)),
+            )
+    return report_id
+
+
+def inventory(db):
+    reports = [dict(row) for row in db.execute(
+        "SELECT id, day, sha256, length(payload) AS bytes FROM report ORDER BY day, id"
+    )]
+    topics = {}
+    for row in db.execute("""
+        SELECT entry.*, report.day FROM entry JOIN report ON report.id = entry.report_id
+        ORDER BY report.day, report.id, entry.ordinal
+    """):
+        entry = dict(row)
+        topics.setdefault(entry["topic"].strip().casefold(), []).append(entry)
+    return {"version": 1, "reports": reports, "topics": topics}
+
+
+def crosscheck(view, roots):
+    """Find literal quote occurrences and disclose source coverage."""
+    quotes = {entry["quote"].casefold() for entries in view["topics"].values()
+              for entry in entries}
+    matches = {quote: [] for quote in quotes}
+    scanned = 0
+    skipped = {}
+    for root in sorted({p.resolve() for p in roots}):
+        if not root.is_dir():
+            skipped[str(root)] = "source directory unavailable"
+            continue
+        for path in sorted(root.rglob("*")):
+            if not path.is_file() or path.is_symlink():
+                continue
+            if path.suffix.lower() not in {".txt", ".md", ".csv", ".tsv", ".json",
+                                           ".jsonl", ".eml", ".html", ".xml", ".log"}:
+                skipped[str(path)] = "format needs a source adapter"
+                continue
+            try:
+                body = path.read_text(encoding="utf-8").casefold()
+            except (UnicodeError, OSError) as exc:
+                skipped[str(path)] = type(exc).__name__
+                continue
+            scanned += 1
+            for quote in quotes:
+                if quote in body:
+                    matches[quote].append(str(path))
+    for entries in view["topics"].values():
+        for entry in entries:
+            entry["literal_matches"] = matches[entry["quote"].casefold()]
+    view["coverage"] = {"files_scanned": scanned, "skipped": skipped}
+
+
+def markdown(view):
+    lines = ["# Wikibrain archive", "", f'{len(view["reports"])} daily reports', ""]
+    if "coverage" in view:
+        coverage = view["coverage"]
+        lines += [f'{coverage["files_scanned"]} text files searched. '
+                  f'{len(coverage["skipped"])} paths skipped.', ""]
+        for path, reason in coverage["skipped"].items():
+            lines.append(f"- {path} — {reason}")
+        lines.append("")
+    for topic, entries in sorted(view["topics"].items()):
+        lines.extend([f"## {topic}", ""])
+        for entry in entries:
+            lines.append(f'- {entry["day"]} · {entry["speaker"]} · {entry["text"]}')
+            lines.append(f'  Report {entry["report_id"]}, entry {entry["ordinal"]}')
+            if "literal_matches" in entry:
+                for match in entry["literal_matches"]:
+                    lines.append(f"  - Quote occurrence in {match}")
+        lines.append("")
+    lines.extend(["## Report inventory", ""])
+    for report in view["reports"]:
+        lines.append(f'- {report["day"]} · {report["id"]} · {report["bytes"]} bytes')
+    return "\n".join(lines)
+
+
+def main():
+    default = Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local" / "share"))
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--db", type=Path, default=default / "wikibrain" / "archive.sqlite3")
+    commands = parser.add_subparsers(dest="command", required=True)
+    capture = commands.add_parser("ingest")
+    capture.add_argument("day", type=datetime.date.fromisoformat)
+    capture.add_argument("file", type=Path)
+    show = commands.add_parser("show")
+    show.add_argument("--format", choices=("json", "markdown"), default="markdown")
+    show.add_argument("--source-root", type=Path, action="append", default=[])
+    raw = commands.add_parser("raw")
+    raw.add_argument("id")
+    args = parser.parse_args()
+
+    try:
+        args.db.parent.mkdir(parents=True, exist_ok=True)
+        with sqlite3.connect(args.db) as db:
+            db.row_factory = sqlite3.Row
+            db.execute("PRAGMA foreign_keys = ON")
+            db.executescript(SCHEMA)
+            if args.command == "ingest":
+                print(ingest(db, args.day.isoformat(), args.file))
+            elif args.command == "raw":
+                row = db.execute("SELECT payload FROM report WHERE id = ?", (args.id,)).fetchone()
+                if row is None:
+                    raise ValueError("unknown report ID")
+                sys.stdout.buffer.write(row["payload"])
+            else:
+                with db:
+                    db.execute("BEGIN")
+                    view = inventory(db)
+                if args.source_root:
+                    crosscheck(view, args.source_root)
+                print(json.dumps(view, ensure_ascii=False, indent=2)
+                      if args.format == "json" else markdown(view))
+    except (ValueError, OSError, sqlite3.Error) as exc:
+        parser.exit(1, f"{exc}\n")
+
+
+if __name__ == "__main__":
+    main()

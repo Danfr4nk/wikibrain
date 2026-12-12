@@ -1,0 +1,80 @@
+# Wikibrain life archive
+
+The archive starts with the record of what happened, what Dan remembers, and what
+Sammy observed or inferred. Record the small things too. A preference, passing
+thought, ordinary errand, or change in someone's wording may pay off years later.
+Dan's account of his experience is represented as his account in the timeline,
+even when the collection contains no second source. A search result adds context
+to the account.
+
+## Source review
+
+| Existing component | Finding | Direction |
+| --- | --- | --- |
+| `bin/wb-ingest` | Captures original bytes and makes a source node. Extraction remains a worksheet for an agent. | Give Sammy one report contract with original bytes and repeatable intake. |
+| `bin/ingest-pack`, `bin/ingest-apply` | A second path picks a few wiki pages and writes whole files before linting. | Derive readable views from archive entries and regenerate them after corrections. |
+| `kb/` | The evidence graph can trace conclusions to sources. Its testimony rules make attribution part of getting a record into the graph. | Capture direct accounts with speaker attribution at intake. Use the graph as a downstream view during migration. |
+| `wiki/`, `llm/pages/`, `kb/` | Human prose, machine-readable copies, and extracted claims can carry the same content. The ingest notes document corrections that failed to reach all copies. | Keep a stable report and entry reference in each projection. Regenerate affected projections from the shared record. |
+| `bin/wb-corroborate`, `raw/SOURCES.md` | Search has format-specific paths and uneven date coverage. The source inventory includes unavailable and stale collections and byte-identical files. | Track coverage per adapter and source revision. Group exact duplicates under their hash while retaining origin references. |
+
+## First working slice
+
+Run from the checkout with Python 3. The default SQLite file is in the user's
+local data directory. Use `--db /path/to/archive.sqlite3` before the subcommand
+to select a different archive. Keep the database and derived exports outside
+the public checkout.
+
+```sh
+bin/wb-life ingest 2026-12-12 /path/to/sammy-report.md
+bin/wb-life ingest 2026-12-12 /path/to/sammy-report.json
+bin/wb-life show
+bin/wb-life show --format json --source-root raw --source-root corpus
+bin/wb-life raw REPORT_ID
+```
+
+A UTF-8 text report can be captured as-is. A JSON report adds timeline entries
+to the same transaction. Sammy can produce this envelope directly.
+
+```json
+{
+  "report": "Dan said the coffee tasted burnt. Sammy recorded it as a preference note.",
+  "entries": [
+    {
+      "speaker": "Dan",
+      "topic": "coffee",
+      "text": "The coffee tasted burnt to him.",
+      "quote": "Dan said the coffee tasted burnt."
+    }
+  ]
+}
+```
+
+Use the exact report date in the command. Use one entry per detail, a consistent
+topic label across reports, and a verbatim excerpt for each entry. Use Sammy's
+name for her observations and inferences, with wording that makes an inference
+clear. The intake validates that each excerpt exists in the report. It accepts
+entries without outside corroboration. Retrying a day with identical bytes
+returns the same ID. A changed report gets its own ID and remains visible
+alongside the earlier version. The raw command emits the original bytes.
+
+The views group entries across all captured days and carry report IDs and entry
+numbers. With source roots present they search readable UTF-8 files for literal
+quote occurrences and list skipped paths. The matches may include copies from
+the same source. They are leads for review and carry no judgment about the
+speaker. Plain text intake preserves the whole report for later extraction.
+
+## Processing still to build
+
+1. Connect Sammy's delivery location to intake and define how she supplies the
+   report date, source excerpts and attribution. Use synthetic reports to test
+   retries and revisions before processing the real feed.
+2. Import the historical source inventory with an adapter per format. Record
+   the reachable files, covered time ranges, hashes, and missing material.
+   Keep original timestamps and timezone assumptions while normalizing dates.
+3. Replace repeated filesystem scans with a persistent source index. Refresh
+   affected assessments on source changes and run a scheduled reconciliation
+   over available sources. Publish matched excerpts and source locations, plus
+   coverage gaps and disagreements, as annotations beside the original entries.
+4. Build cross-topic synthesis from the archive and indexed sources. Retain
+   entry references for narrative statements, version the synthesis and
+   regenerate affected wiki views when source entries or interpretations change.
