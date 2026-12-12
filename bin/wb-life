@@ -2,6 +2,7 @@
 """Capture daily reports and browse the archive as Markdown or JSON."""
 
 import argparse
+from bisect import bisect_left
 import datetime
 import hashlib
 import json
@@ -97,9 +98,13 @@ def sync(db, directory):
 
 def crosscheck(view, roots):
     """Find literal quote occurrences and disclose source coverage."""
-    quotes = {entry["quote"].casefold() for entries in view["topics"].values()
+    quotes = {entry["quote"] for entries in view["topics"].values()
               for entry in entries}
     matches = {quote: [] for quote in quotes}
+    patterns = {quote: re.compile(re.escape(quote.replace("\r\n", "\n").replace("\r", "\n")),
+                                  re.IGNORECASE) for quote in quotes}
+    sources = {}
+    visited = set()
     scanned = 0
     skipped = {}
     for root in sorted({p.resolve() for p in roots}):
@@ -107,25 +112,43 @@ def crosscheck(view, roots):
             skipped[str(root)] = "source directory unavailable"
             continue
         for path in sorted(root.rglob("*")):
-            if not path.is_file() or path.is_symlink():
+            if path in visited or path.is_symlink() or not path.is_file():
                 continue
+            visited.add(path)
             if path.suffix.lower() not in {".txt", ".md", ".csv", ".tsv", ".json",
                                            ".jsonl", ".eml", ".html", ".xml", ".log"}:
                 skipped[str(path)] = "format needs a source adapter"
                 continue
             try:
-                body = path.read_text(encoding="utf-8").casefold()
+                payload = path.read_bytes()
+                digest = hashlib.sha256(payload).hexdigest()
+                if digest not in sources:
+                    body = payload.decode("utf-8").replace("\r\n", "\n").replace("\r", "\n")
             except (UnicodeError, OSError) as exc:
                 skipped[str(path)] = type(exc).__name__
                 continue
             scanned += 1
-            for quote in quotes:
-                if quote in body:
-                    matches[quote].append(str(path))
+            if digest in sources:
+                sources[digest].append(str(path))
+                continue
+            paths = sources[digest] = [str(path)]
+            newlines = [match.start() for match in re.finditer("\n", body)]
+            for quote, pattern in patterns.items():
+                match = pattern.search(body)
+                if match:
+                    matches[quote].append({
+                        "sha256": digest, "paths": paths,
+                        "start_line": bisect_left(newlines, match.start()) + 1,
+                        "end_line": bisect_left(newlines, match.end() - 1) + 1,
+                        "excerpt": match[0],
+                    })
     for entries in view["topics"].values():
         for entry in entries:
-            entry["literal_matches"] = matches[entry["quote"].casefold()]
-    view["coverage"] = {"files_scanned": scanned, "skipped": skipped}
+            hits = matches[entry["quote"]]
+            entry["literal_matches"] = sorted(path for hit in hits for path in hit["paths"])
+            entry["source_matches"] = hits
+    view["coverage"] = {"files_scanned": scanned, "distinct_text_files": len(sources),
+                        "skipped": skipped}
 
 
 def markdown(view):
@@ -142,9 +165,10 @@ def markdown(view):
         for entry in entries:
             lines.append(f'- {entry["day"]} · {entry["speaker"]} · {entry["text"]}')
             lines.append(f'  Report {entry["report_id"]}, entry {entry["ordinal"]}')
-            if "literal_matches" in entry:
-                for match in entry["literal_matches"]:
-                    lines.append(f"  - Quote occurrence in {match}")
+            for match in entry.get("source_matches", []):
+                paths = ", ".join(match["paths"])
+                lines.append(f'  - Quote at lines {match["start_line"]}–{match["end_line"]}'
+                             f' in {paths}')
         lines.append("")
     lines.extend(["## Report inventory", ""])
     for report in view["reports"]:

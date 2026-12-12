@@ -68,9 +68,11 @@ while other reports in the folder continue to import.
 
 The views group entries across all captured days and carry report IDs and entry
 numbers. With source roots present they search readable UTF-8 files for literal
-quote occurrences and list skipped paths. The matches may include copies from
-the same source. They are leads for review and carry no judgment about the
-speaker. Plain text intake preserves the whole report for later extraction.
+quote occurrences and list skipped paths. Each matched file digest supplies
+the first matching excerpt, its line range, and all byte-identical paths
+encountered in the search. Different digests can still contain copies of the
+same record. These are leads for review. Plain text intake preserves the whole
+report for later extraction.
 
 ## Processing still to build
 
