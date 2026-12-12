@@ -32,6 +32,9 @@ CREATE TABLE IF NOT EXISTS entry (
 CREATE TABLE IF NOT EXISTS synthesis (
     id TEXT PRIMARY KEY, document TEXT NOT NULL, created_at TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS synthesis_run (
+    input_sha256 TEXT PRIMARY KEY, synthesis_id TEXT NOT NULL REFERENCES synthesis(id)
+);
 """
 
 
@@ -102,8 +105,7 @@ def inventory(db, include_reports=False):
     return {"version": 1, "reports": reports, "topics": topics, "syntheses": syntheses}
 
 
-def save_synthesis(db, path):
-    document = json.loads(path.read_text(encoding="utf-8"))
+def save_synthesis(db, document):
     if not isinstance(document, dict) or any(
         not isinstance(document.get(key), str) or not document[key].strip()
         for key in ("title", "author")
@@ -235,8 +237,10 @@ def crosscheck(view, roots, cache=None, include_inventory=False):
             hits = matches[entry["quote"]]
             entry["literal_matches"] = sorted(path for hit in hits for path in hit["paths"])
             entry["source_matches"] = hits
+    source_snapshot = json.dumps(sorted(sources.items()), ensure_ascii=False).encode("utf-8")
     view["coverage"] = {"files_scanned": scanned, "distinct_text_files": len(sources),
-                        "files_reused": reused, "skipped": skipped}
+                        "files_reused": reused, "skipped": skipped,
+                        "source_snapshot_sha256": hashlib.sha256(source_snapshot).hexdigest()}
     if include_inventory:
         view["coverage"]["sources"] = [
             {"sha256": digest, "bytes": files[Path(paths[0])][0][2], "paths": paths,
@@ -351,6 +355,26 @@ def write_view(path, content):
             temporary.unlink(missing_ok=True)
 
 
+def run_synthesis(db, executable, view):
+    packet = {key: value for key, value in view.items() if key != "syntheses"}
+    packet.get("coverage", {}).pop("files_reused", None)
+    body = json.dumps(packet, ensure_ascii=False, sort_keys=True)
+    fingerprint = hashlib.sha256((str(executable) + "\0" + body).encode("utf-8")).hexdigest()
+    if db.execute("SELECT 1 FROM synthesis_run WHERE input_sha256 = ?", (fingerprint,)).fetchone():
+        return False
+    result = subprocess.run([str(executable)], input=body, text=True, encoding="utf-8",
+                            capture_output=True, timeout=300, check=True)
+    document = json.loads(result.stdout)
+    expected = {report["id"] for report in packet["reports"]}
+    if not isinstance(document, dict) or sorted(expected) != document.get("reports"):
+        raise ValueError("agent must return the packet's report IDs in sorted order")
+    identifier = save_synthesis(db, document)
+    with db:
+        db.execute("INSERT INTO synthesis_run VALUES (?, ?) ON CONFLICT DO NOTHING",
+                   (fingerprint, identifier))
+    return True
+
+
 def refresh(db, args):
     output = args.output.resolve()
     if any(output == root.resolve() or root.resolve() in output.parents
@@ -361,14 +385,25 @@ def refresh(db, args):
     while True:
         result = sync(db, args.inbox)
         view = build_view(db, args.source_root, cache=cache)
+        synthesis_error = None
+        if args.synthesis_agent and view["reports"]:
+            try:
+                packet = build_view(db, args.source_root, include_reports=True, cache=cache)
+                if run_synthesis(db, args.synthesis_agent.resolve(), packet):
+                    view = build_view(db, args.source_root, cache=cache)
+            except (OSError, ValueError, subprocess.SubprocessError) as exc:
+                synthesis_error = f"Synthesis agent failed ({type(exc).__name__})"
+                print(synthesis_error, file=sys.stderr)
         view["refreshed_at"] = datetime.datetime.now(datetime.timezone.utc).isoformat()
         view["ingest_errors"] = result["errors"]
+        if synthesis_error:
+            view["synthesis_error"] = synthesis_error
         write_view(output / "archive.json", json.dumps(view, ensure_ascii=False, indent=2) + "\n")
         write_view(output / "archive.md", markdown(view) + "\n")
         for name, error in result["errors"].items():
             print(f"{name}: {error}", file=sys.stderr)
         if args.interval is None:
-            return int(bool(result["errors"]))
+            return int(bool(result["errors"] or synthesis_error))
         time.sleep(args.interval)
 
 
@@ -396,6 +431,7 @@ def main():
     update.add_argument("--output", type=Path, required=True)
     update.add_argument("--source-root", type=Path, action="append", required=True)
     update.add_argument("--interval", type=int, metavar="SECONDS")
+    update.add_argument("--synthesis-agent", type=Path, metavar="EXECUTABLE")
     raw = commands.add_parser("raw")
     raw.add_argument("id")
     args = parser.parse_args()
@@ -425,7 +461,7 @@ def main():
                 print(json.dumps(build_view(db, args.source_root, include_reports=True),
                                  ensure_ascii=False, indent=2))
             elif args.command == "save-synthesis":
-                print(save_synthesis(db, args.file))
+                print(save_synthesis(db, json.loads(args.file.read_text(encoding="utf-8"))))
             elif args.command == "raw":
                 row = db.execute("SELECT payload FROM report WHERE id = ?", (args.id,)).fetchone()
                 if row is None:

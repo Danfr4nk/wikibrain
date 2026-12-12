@@ -144,6 +144,14 @@ Both views show the saved synthesis and its references. Revised documents
 receive new IDs. The views show reports outside each synthesis's review set,
 so a reader can see when the archive has outgrown a review.
 
+For automated drafting, pass `--synthesis-agent /path/to/executable` to
+`refresh`. The configured executable receives the packet as JSON on stdin and
+returns one synthesis document on stdout. Return the packet's report IDs in
+sorted order. The receiver runs it when the packet changes and remembers
+successful inputs across restarts. A failed draft is reported in the views
+and retried on the next run. Choose an executable that can handle the
+archive's size and is authorized to receive the private packet.
+
 ## Processing still to build
 
 1. Connect Sammy's live delivery location to the folder importer. Confirm the
@@ -154,5 +162,5 @@ so a reader can see when the archive has outgrown a review.
 3. Replace repeated filesystem scans with a persistent source index. Refresh
    affected assessments on source changes. Add disagreement annotations beside
    the original entries and run the refresh on the live receiver.
-4. Connect an agent to draft syntheses from the private archive and indexed
-   sources. Regenerate affected wiki views when sources or interpretations change.
+4. Configure the live receiving agent and check its drafts against the private
+   archive. Regenerate affected legacy wiki views when sources or interpretations change.
