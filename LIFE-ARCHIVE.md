@@ -93,6 +93,18 @@ process reuses their search results. New report excerpts trigger searches for
 the newly introduced quotes. Each pass rebuilds the visible source paths so
 deleted files drop out of the views. A restart reads the sources again.
 
+Use `bin/wb-life sources --source-root /private/raw` to inventory a collection
+before connecting it. The JSON lists searchable text by byte hash and size,
+with all matching paths and the reasons other paths were skipped. This command
+can run before any reports have been imported. The inventory describes the
+selected folders as held on disk, including their current gaps.
+
+On the Cloud checkout at `45d53fdc`, the inventory of `raw/` and `corpus/`
+found 10,652 searchable paths with 6,455 distinct byte hashes. Another 4,894
+paths needed adapters, mostly images, audio, and video, plus 47 PDFs and 39
+DOCX files. These counts apply to that checkout and do not measure remote
+collections or the date spans represented by each file.
+
 ## Cross-topic synthesis
 
 An agent can read `bin/wb-life packet --source-root /private/raw` to get the

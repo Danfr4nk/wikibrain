@@ -161,7 +161,7 @@ def sync(db, directory):
     return result
 
 
-def crosscheck(view, roots, cache=None):
+def crosscheck(view, roots, cache=None, include_inventory=False):
     """Find literal quote occurrences and disclose source coverage."""
     quotes = {entry["quote"] for entries in view["topics"].values()
               for entry in entries}
@@ -226,6 +226,11 @@ def crosscheck(view, roots, cache=None):
             entry["source_matches"] = hits
     view["coverage"] = {"files_scanned": scanned, "distinct_text_files": len(sources),
                         "files_reused": reused, "skipped": skipped}
+    if include_inventory:
+        view["coverage"]["sources"] = [
+            {"sha256": digest, "bytes": files[Path(paths[0])][0][2], "paths": paths}
+            for digest, paths in sorted(sources.items())
+        ]
     if cache is not None:
         cache[:] = [files, hits_by_digest]
 
@@ -343,6 +348,8 @@ def main():
     show.add_argument("--source-root", type=Path, action="append", default=[])
     packet = commands.add_parser("packet", help="export original reports and references as JSON")
     packet.add_argument("--source-root", type=Path, action="append", default=[])
+    sources = commands.add_parser("sources", help="inventory available source files as JSON")
+    sources.add_argument("--source-root", type=Path, action="append", required=True)
     synthesis = commands.add_parser("save-synthesis", help="save a cited synthesis from JSON")
     synthesis.add_argument("file", type=Path)
     update = commands.add_parser("refresh", help="sync reports and write both archive views")
@@ -357,6 +364,11 @@ def main():
         parser.error("--interval must be a positive number of seconds")
 
     try:
+        if args.command == "sources":
+            view = {"topics": {}}
+            crosscheck(view, args.source_root, include_inventory=True)
+            print(json.dumps(view["coverage"], ensure_ascii=False, indent=2))
+            return 0
         args.db.parent.mkdir(parents=True, exist_ok=True)
         with sqlite3.connect(args.db) as db:
             db.row_factory = sqlite3.Row
