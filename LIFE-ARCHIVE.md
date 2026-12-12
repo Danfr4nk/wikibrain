@@ -89,6 +89,39 @@ replaces `archive.md` and `archive.json` individually and gives both the same
 UTC refresh timestamp. Omit `--interval` for a one-shot refresh from an
 external scheduler. The JSON carries any rejected report filenames and errors.
 
+## Cross-topic synthesis
+
+An agent can read `bin/wb-life packet --source-root /private/raw` to get the
+full UTF-8 payload of every captured report, attributed entries, and available
+source matches. The packet includes plain text reports awaiting extraction.
+Keep this export with the private archive.
+
+After reviewing the packet, write a synthesis and record it with
+`bin/wb-life save-synthesis /private/synthesis.json`. Use the actual report
+IDs from the packet. A citation to a plain text report can omit the entry
+ordinal.
+
+```json
+{
+  "title": "Coffee rituals across the archive",
+  "author": "Sammy",
+  "reports": ["REPORT_ID_1", "REPORT_ID_2"],
+  "sections": [
+    {
+      "text": "A narrative observation based on the two reports.",
+      "citations": [
+        {"report_id": "REPORT_ID_1", "ordinal": 1},
+        {"report_id": "REPORT_ID_2"}
+      ]
+    }
+  ]
+}
+```
+
+Both views show the saved synthesis and its references. Revised documents
+receive new IDs. The views show reports outside each synthesis's review set,
+so a reader can see when the archive has outgrown a review.
+
 ## Processing still to build
 
 1. Connect Sammy's live delivery location to the folder importer. Confirm the
@@ -99,6 +132,5 @@ external scheduler. The JSON carries any rejected report filenames and errors.
 3. Replace repeated filesystem scans with a persistent source index. Refresh
    affected assessments on source changes. Add disagreement annotations beside
    the original entries and run the refresh on the live receiver.
-4. Build cross-topic synthesis from the archive and indexed sources. Retain
-   entry references for narrative statements, version the synthesis and
-   regenerate affected wiki views when source entries or interpretations change.
+4. Connect an agent to draft syntheses from the private archive and indexed
+   sources. Regenerate affected wiki views when sources or interpretations change.

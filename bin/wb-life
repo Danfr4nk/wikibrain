@@ -25,6 +25,9 @@ CREATE TABLE IF NOT EXISTS entry (
     ordinal INTEGER NOT NULL, speaker TEXT NOT NULL, topic TEXT NOT NULL,
     text TEXT NOT NULL, quote TEXT NOT NULL, PRIMARY KEY(report_id, ordinal)
 );
+CREATE TABLE IF NOT EXISTS synthesis (
+    id TEXT PRIMARY KEY, document TEXT NOT NULL, created_at TEXT NOT NULL
+);
 """
 
 
@@ -68,7 +71,7 @@ def ingest(db, day, path):
     return report_id
 
 
-def inventory(db):
+def inventory(db, include_reports=False):
     reports = [dict(row) for row in db.execute(
         "SELECT id, day, sha256, length(payload) AS bytes FROM report ORDER BY day, id"
     )]
@@ -79,7 +82,67 @@ def inventory(db):
     """):
         entry = dict(row)
         topics.setdefault(entry["topic"].strip().casefold(), []).append(entry)
-    return {"version": 1, "reports": reports, "topics": topics}
+    if include_reports:
+        bodies = {row["id"]: row["payload"].decode("utf-8") for row in db.execute(
+            "SELECT id, payload FROM report"
+        )}
+        for report in reports:
+            report["original_utf8"] = bodies[report["id"]]
+    available = {report["id"] for report in reports}
+    syntheses = []
+    for row in db.execute("SELECT * FROM synthesis ORDER BY created_at DESC, id"):
+        document = json.loads(row["document"])
+        document.update(id=row["id"], created_at=row["created_at"],
+                        reports_added=sorted(available.difference(document["reports"])))
+        syntheses.append(document)
+    return {"version": 1, "reports": reports, "topics": topics, "syntheses": syntheses}
+
+
+def save_synthesis(db, path):
+    document = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(document, dict) or any(
+        not isinstance(document.get(key), str) or not document[key].strip()
+        for key in ("title", "author")
+    ):
+        raise ValueError("synthesis requires a title and author")
+    reports = document.get("reports")
+    if not isinstance(reports, list) or not reports or not all(
+        isinstance(report, str) for report in reports
+    ):
+        raise ValueError("synthesis requires the list of report IDs it reviewed")
+    report_ids = set(reports)
+    sections = document.get("sections")
+    if not isinstance(sections, list) or not sections:
+        raise ValueError("synthesis requires at least one section")
+    available = {row["id"] for row in db.execute("SELECT id FROM report")}
+    if not report_ids <= available:
+        raise ValueError("synthesis contains an unknown report ID")
+    for section in sections:
+        if (not isinstance(section, dict) or not isinstance(section.get("text"), str)
+                or not section["text"].strip()):
+            raise ValueError("each synthesis section requires text")
+        citations = section.get("citations")
+        if not isinstance(citations, list) or not citations:
+            raise ValueError("each synthesis section requires citations")
+        for citation in citations:
+            if not isinstance(citation, dict) or not isinstance(citation.get("report_id"), str):
+                raise ValueError("citations require a report_id")
+            report_id = citation["report_id"]
+            if report_id not in report_ids:
+                raise ValueError("citation points outside the reviewed reports")
+            if "ordinal" in citation:
+                ordinal = citation["ordinal"]
+                if type(ordinal) is not int or not db.execute(
+                    "SELECT 1 FROM entry WHERE report_id = ? AND ordinal = ?", (report_id, ordinal)
+                ).fetchone():
+                    raise ValueError("citation points to an unknown entry")
+    document["reports"] = sorted(report_ids)
+    encoded = json.dumps(document, ensure_ascii=False, sort_keys=True)
+    identifier = hashlib.sha256(encoded.encode("utf-8")).hexdigest()
+    with db:
+        db.execute("INSERT INTO synthesis VALUES (?, ?, ?) ON CONFLICT(id) DO NOTHING",
+                   (identifier, encoded, datetime.datetime.now(datetime.timezone.utc).isoformat()))
+    return identifier
 
 
 def sync(db, directory):
@@ -164,6 +227,19 @@ def markdown(view):
         for path, reason in coverage["skipped"].items():
             lines.append(f"- {path} — {reason}")
         lines.append("")
+    for synthesis in view["syntheses"]:
+        lines.extend([f'## {synthesis["title"]}', "",
+                      f'Synthesis by {synthesis["author"]} · {synthesis["created_at"]}', ""])
+        if synthesis["reports_added"]:
+            lines.extend([f'{len(synthesis["reports_added"])} reports outside this review.', ""])
+        for section in synthesis["sections"]:
+            lines.extend([section["text"], ""])
+            for citation in section["citations"]:
+                reference = citation["report_id"]
+                if "ordinal" in citation:
+                    reference += f', entry {citation["ordinal"]}'
+                lines.append(f"- Report {reference}")
+            lines.append("")
     for topic, entries in sorted(view["topics"].items()):
         lines.extend([f"## {topic}", ""])
         for entry in entries:
@@ -180,10 +256,10 @@ def markdown(view):
     return "\n".join(lines)
 
 
-def build_view(db, source_roots):
+def build_view(db, source_roots, include_reports=False):
     with db:
         db.execute("BEGIN")
-        view = inventory(db)
+        view = inventory(db, include_reports)
     if source_roots:
         crosscheck(view, source_roots)
     return view
@@ -234,6 +310,10 @@ def main():
     show = commands.add_parser("show")
     show.add_argument("--format", choices=("json", "markdown"), default="markdown")
     show.add_argument("--source-root", type=Path, action="append", default=[])
+    packet = commands.add_parser("packet", help="export original reports and references as JSON")
+    packet.add_argument("--source-root", type=Path, action="append", default=[])
+    synthesis = commands.add_parser("save-synthesis", help="save a cited synthesis from JSON")
+    synthesis.add_argument("file", type=Path)
     update = commands.add_parser("refresh", help="sync reports and write both archive views")
     update.add_argument("--inbox", type=Path, required=True)
     update.add_argument("--output", type=Path, required=True)
@@ -259,6 +339,11 @@ def main():
                 return int(bool(result["errors"]))
             elif args.command == "refresh":
                 return refresh(db, args)
+            elif args.command == "packet":
+                print(json.dumps(build_view(db, args.source_root, include_reports=True),
+                                 ensure_ascii=False, indent=2))
+            elif args.command == "save-synthesis":
+                print(save_synthesis(db, args.file))
             elif args.command == "raw":
                 row = db.execute("SELECT payload FROM report WHERE id = ?", (args.id,)).fetchone()
                 if row is None:
