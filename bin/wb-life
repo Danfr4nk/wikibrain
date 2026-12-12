@@ -161,7 +161,7 @@ def sync(db, directory):
     return result
 
 
-def crosscheck(view, roots):
+def crosscheck(view, roots, cache=None):
     """Find literal quote occurrences and disclose source coverage."""
     quotes = {entry["quote"] for entries in view["topics"].values()
               for entry in entries}
@@ -169,8 +169,11 @@ def crosscheck(view, roots):
     patterns = {quote: re.compile(re.escape(quote.replace("\r\n", "\n").replace("\r", "\n")),
                                   re.IGNORECASE) for quote in quotes}
     sources = {}
+    previous_files, previous_hits = cache if cache is not None else ({}, {})
+    files, hits_by_digest = {}, {}
     visited = set()
     scanned = 0
+    reused = 0
     skipped = {}
     for root in sorted({p.resolve() for p in roots}):
         if not root.is_dir():
@@ -185,35 +188,62 @@ def crosscheck(view, roots):
                 skipped[str(path)] = "format needs a source adapter"
                 continue
             try:
-                payload = path.read_bytes()
-                digest = hashlib.sha256(payload).hexdigest()
-                if digest not in sources:
-                    body = payload.decode("utf-8").replace("\r\n", "\n").replace("\r", "\n")
+                stat = path.stat()
+                signature = (stat.st_dev, stat.st_ino, stat.st_size, stat.st_mtime_ns,
+                             stat.st_ctime_ns)
+                old_signature, digest = previous_files.get(path, (None, None))
+                payload = None
+                if signature != old_signature:
+                    payload = path.read_bytes()
+                    digest = hashlib.sha256(payload).hexdigest()
+                if digest not in hits_by_digest:
+                    old_hits = previous_hits.get(digest)
+                    if old_hits is None or quotes.difference(old_hits):
+                        if payload is None:
+                            payload = path.read_bytes()
+                            digest = hashlib.sha256(payload).hexdigest()
+                        hits_by_digest[digest] = search_source(payload, patterns,
+                                                              previous_hits.get(digest))
+                    else:
+                        hits_by_digest[digest] = old_hits
+                if payload is None:
+                    reused += 1
             except (UnicodeError, OSError) as exc:
                 skipped[str(path)] = type(exc).__name__
                 continue
             scanned += 1
-            if digest in sources:
-                sources[digest].append(str(path))
-                continue
-            paths = sources[digest] = [str(path)]
-            newlines = [match.start() for match in re.finditer("\n", body)]
-            for quote, pattern in patterns.items():
-                match = pattern.search(body)
-                if match:
-                    matches[quote].append({
-                        "sha256": digest, "paths": paths,
-                        "start_line": bisect_left(newlines, match.start()) + 1,
-                        "end_line": bisect_left(newlines, match.end() - 1) + 1,
-                        "excerpt": match[0],
-                    })
+            files[path] = (signature, digest)
+            sources.setdefault(digest, []).append(str(path))
+    for digest, paths in sources.items():
+        for quote in quotes:
+            hit = hits_by_digest[digest][quote]
+            if hit is not None:
+                matches[quote].append(dict(hit, sha256=digest, paths=paths))
     for entries in view["topics"].values():
         for entry in entries:
             hits = matches[entry["quote"]]
             entry["literal_matches"] = sorted(path for hit in hits for path in hit["paths"])
             entry["source_matches"] = hits
     view["coverage"] = {"files_scanned": scanned, "distinct_text_files": len(sources),
-                        "skipped": skipped}
+                        "files_reused": reused, "skipped": skipped}
+    if cache is not None:
+        cache[:] = [files, hits_by_digest]
+
+
+def search_source(payload, patterns, previous):
+    body = payload.decode("utf-8").replace("\r\n", "\n").replace("\r", "\n")
+    hits = dict(previous or {})
+    newlines = [match.start() for match in re.finditer("\n", body)]
+    for quote, pattern in patterns.items():
+        if quote in hits:
+            continue
+        match = pattern.search(body)
+        hits[quote] = None if match is None else {
+            "start_line": bisect_left(newlines, match.start()) + 1,
+            "end_line": bisect_left(newlines, match.end() - 1) + 1,
+            "excerpt": match[0],
+        }
+    return hits
 
 
 def markdown(view):
@@ -256,12 +286,12 @@ def markdown(view):
     return "\n".join(lines)
 
 
-def build_view(db, source_roots, include_reports=False):
+def build_view(db, source_roots, include_reports=False, cache=None):
     with db:
         db.execute("BEGIN")
         view = inventory(db, include_reports)
     if source_roots:
-        crosscheck(view, source_roots)
+        crosscheck(view, source_roots, cache)
     return view
 
 
@@ -283,9 +313,10 @@ def refresh(db, args):
            for root in args.source_root):
         raise ValueError("the output folder must be outside the source roots")
     output.mkdir(mode=0o700, parents=True, exist_ok=True)
+    cache = [{}, {}]
     while True:
         result = sync(db, args.inbox)
-        view = build_view(db, args.source_root)
+        view = build_view(db, args.source_root, cache=cache)
         view["refreshed_at"] = datetime.datetime.now(datetime.timezone.utc).isoformat()
         view["ingest_errors"] = result["errors"]
         write_view(output / "archive.json", json.dumps(view, ensure_ascii=False, indent=2) + "\n")

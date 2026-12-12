@@ -88,6 +88,10 @@ This scans on startup and then waits 15 minutes between scans. Each refresh
 replaces `archive.md` and `archive.json` individually and gives both the same
 UTC refresh timestamp. Omit `--interval` for a one-shot refresh from an
 external scheduler. The JSON carries any rejected report filenames and errors.
+During an interval run, file metadata identifies unchanged sources and the
+process reuses their search results. New report excerpts trigger searches for
+the newly introduced quotes. Each pass rebuilds the visible source paths so
+deleted files drop out of the views. A restart reads the sources again.
 
 ## Cross-topic synthesis
 
