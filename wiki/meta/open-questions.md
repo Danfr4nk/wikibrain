@@ -899,10 +899,7 @@ new knowledge available, because no new source is required.
 - **[[wiki/people/ellen-ulmer]]** — **Ellen's side is the only side reliably preserved.** The export marks every row "Received," so most of what Dan sent her is not recoverable except where it survives, as the April 2017 condolence does, in the full message dump. The 2026-07-26 message above is 
 - **[[wiki/people/ellen-ulmer]]** — **Her relation to Betherin is inferred** from the Mechling/Ulmer cousin framing rather than stated.
 - **[[wiki/people/ellen-ulmer]]** — **Whether there has been any contact after 2026-07-26** — the birthday note of November 2025 and the crisis message are the last two entries, and 2026's November has not happened yet. Whether the annual note survives the collapse is the cleanest live predictio
-- **[[wiki/people/emaly-minerd]]** — The fate of her book ("stamp notes"), her relationship with Derek, and her son are unknown past January 2019.
-- **[[wiki/people/emaly-minerd]]** — Whether the September 21, 2020 Facebook thread ever got a reply from Dan is undocumented in the captured export (the "selling some bars" line to Annie is the only same-day trace on his side).
-- **[[wiki/people/emaly-minerd]]** — No contact after September 2020 appears in the corpus.
-- **[[wiki/people/emaly-minerd]]** — The August 2019 "noods" and the blocked contact are known only from Dan's side (his message to a third party and the un-answered Cash App requests); Emaly's own words from that revival are not in the captured record.
+- **[[wiki/people/emaly-minerd]]** — Whether the August 2019 Cash App request was settled and whether the September 2020 Messenger exchange continued through another channel remain unresolved.
 - **[[wiki/people/emilio]]** — **Surname.** Unknown. He is "Emilio" in every reference.
 - **[[wiki/people/emilio]]** — **His own channel.** Nothing of his traffic is in any export. Every line here is Annie quoting or describing him.
 - **[[wiki/people/emilio]]** — **Whether he told Ellen about the car.** He is **not** currently that person — the informant on *"someone told me your car was at Dan Frank's this morning"* is never named, and both Dan and Annie blame Casey. His documented vector is Claire. Do not collapse th

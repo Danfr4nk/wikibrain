@@ -39,7 +39,7 @@ connections:
     claim: "The 36-message thread is marked \"Received\" throughout in this export, which is why direction here is read as one-way rather than trusted."
   - page: wiki/people/emaly-minerd
     type: evidences
-    claim: "The 613-message thread on +172****5006 carries the five-month 2018-19 arc; the August 2019 revival and the September 2020 Facebook coda come from separate exports, which is why the relationship reads as three bursts rather than one run."
+    claim: "The Apple Messages corpus contains 807 attributable rows (613 incoming, 194 outgoing), including one outgoing message on August 2, 2019. The September 2020 exchange is documented separately in Messenger."
   - page: wiki/people/trinity-st-clair
     type: evidences
     claim: "The direct thread (+18186510883, 20 messages) is too ambiguous to settle whether the tryst happened — two cancellations and a delay — and it took a separate message to Eric Jester in the same dump to confirm that it did."

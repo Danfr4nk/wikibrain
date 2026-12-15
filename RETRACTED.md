@@ -21,3 +21,16 @@ a retracted claim from coming back to life in generated output.
   "replacement": "Dan has never had a DUI (confirmed 2026-09-24). The February 2019 and June 2024 DUI dates were Jerel Wayne Coles's record, misattributed to Dan."
 }
 ```
+
+```json
+{
+  "id": "ret-20261215-emaly-thread-count",
+  "claim": "The Emaly Minerd thread contained 613 messages total.",
+  "retracted": "2026-12-15",
+  "basis": "The Apple Messages backing spreadsheet reproduces dat:0405. The attributable count is 807 rows, with 613 incoming and 194 outgoing.",
+  "patterns": [
+    "The 613-message thread on \\+172\\*{4}5006"
+  ],
+  "replacement": "The Apple Messages corpus contains 807 attributable messages, including one outgoing message on August 2, 2019."
+}
+```

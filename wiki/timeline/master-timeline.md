@@ -6030,7 +6030,8 @@ Paragraphs are reflowed before extraction, so a description is always a whole se
   ↳ [[wiki/people/trevor]] · Complete record: the lending ledger
 - ★ **August 2019** — It activated, when it activated, at ruptures: August 2019 (her job loss — the one activation not tied to his primary bond), June 2026 (nineteen hours after his severance), August 2026 (inside the terminal rupture).  
   ↳ [[wiki/mind/synthesis/annie-ally-contrast]] · The reversal years: what the Ally channel did 2020–2025
-- ★ **August 2019** — Emaly Minerd was a relationship that ran in three separate bursts across more than two years — a five-month intensive chapter in late 2018 / early 2019 (613 messages, `+172****5006`), a brief and ugly August 2019 revival, and a September 2020 Facebook coda — all of it orbiting the same axis: a…  
+- ★ **August 2019** — The Emaly Minerd correspondence resumes briefly. The Apple Messages corpus contains one attributable outgoing message on August 2. Separate notifications document payment activity and an album share.
+
   ↳ [[wiki/people/emaly-minerd]] · Emaly Minerd
 - ◆ **August 2019** — In an August 2019 follow-up conversation with Jared and Tricia — the couple Annie had worked a paid group session with in June 2019 under the alias "Hazel" — Dan wrote to the couple *as* Hazel, in her voice and cadence, requesting a keepsake from the earlier session: "i forgot to ask last time i…  
   ↳ [[wiki/mind/psychosexual/orchestration-and-voyeurism]] · The escalation: speaking as the partner

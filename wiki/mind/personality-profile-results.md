@@ -60,7 +60,7 @@ letter was called.
 | [[wiki/people/ellen-ulmer\|Ellen Ulmer]] | **ESFJ** | Low–moderate | 100 held messages, quotes verified; nine-year initiation/rhythm record |
 | [[wiki/people/bill-ulmer\|Bill Ulmer]] | **XXFJ** | Low | 58 messages, mostly one-way; source export unheld |
 | [[wiki/people/claire-ulmer\|Claire Ulmer]] | **Not callable** | — | No direct thread; present only through others' narration |
-| [[wiki/people/emaly-minerd\|Emaly Minerd]] | **ENTX** | Low | 807 held messages (613 hers), quotes verified |
+| [[wiki/people/emaly-minerd\|Emaly Minerd]] | — | Withdrawn | Prior assessment used a remark by Frank as evidence about Minerd. |
 | [[wiki/people/fran-coldren\|Fran Coldren]] | **ESXJ** | Low — behavioural only | No own voice held; documents, clippings, gift protocol |
 
 ## Omissions and conflicts — the notes that matter

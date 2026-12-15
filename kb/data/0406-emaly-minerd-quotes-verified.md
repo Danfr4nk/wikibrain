@@ -24,3 +24,7 @@ end   = "2020-09-21"
   page's count correction.
 - [`dat:0124`](0124-annie-alexis-reunion-emaly-3000-quote.md),
   [`dat:0248`](0248-alexis-arrangement-emaly-account.md) — the $3000 quote.
+
+## Recheck (2026-12-15)
+
+Four byte-identical copies of the original Messenger HTML are now available in the recovered archive. The September 21 exchange contains two replies from Frank at about 3:33 p.m. and no later reply in the captured thread. The evidence above describes what was held at the time of the initial check. The later Apple Messages row records what Frank said he planned that day.
